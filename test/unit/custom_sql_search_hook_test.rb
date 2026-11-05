@@ -11,6 +11,28 @@ class CustomSqlSearchHookTest < ActiveSupport::TestCase
     @hook = CustomSqlSearchHook.instance
   end
 
+  # Ruby 3.4+ warns when a string literal is mutated (a later Ruby raises FrozenError).
+  # A no-op on Ruby < 3.4, where the literals are not chilled yet.
+  def test_hooks_do_not_mutate_string_literals
+    warnings = []
+    capture = Module.new do
+      define_method(:warn) { |msg, **kw| warnings << msg }
+    end
+    Warning.singleton_class.prepend(capture)
+    deprecated = Warning[:deprecated]
+    Warning[:deprecated] = true
+    begin
+      @hook.view_layouts_base_html_head
+      @hook.view_issues_form_details_bottom(issue: Issue.find(1))
+      @hook.view_issues_form_details_bottom(issue: Issue.new(project_id: 1, tracker_id: 1))
+      @hook.view_issues_bulk_edit_details_bottom(issues: [Issue.find(1)])
+      @hook.view_issues_bulk_edit_details_bottom(issues: [])
+    ensure
+      Warning[:deprecated] = deprecated
+    end
+    assert_equal [], warnings.grep(/custom_sql_search_hook/)
+  end
+
   def test_issue_form_script
     html = @hook.view_issues_form_details_bottom(issue: Issue.find(1))
     assert_include "observeSqlField('issue_custom_field_values_#{@field.id}', " \
