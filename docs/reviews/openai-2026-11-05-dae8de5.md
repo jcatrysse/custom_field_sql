@@ -39,6 +39,7 @@ Fix: Render the checkbox only for sql_search fields. For example, guard it:
   <p><%= f.check_box :multi_select %></p>
 <% end %>
 Alternatively, split the partials per format and assign form_partial accordingly.
+Resolution: not a defect. The checkbox sits inside the `if field_format == "sql_search"` block of the partial. Outside this task.
 
 ## Part 2 of 2
 
