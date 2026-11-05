@@ -265,6 +265,7 @@ rejected (locale keys exist, blank form-param lines do not raise, `</script>` is
   edit issues at all (by that plugin's design); seen in the combined run, not this plugin's.
 - `.codex/test_setup.sh` cannot provision PostgreSQL as root (`$SUDO -u postgres` with an empty `$SUDO`);
   5.1-stable needs Ruby < 3.3 (used 3.2.6 from rbenv).
+- For a `UserCustomField` of format `sql_search`, `search_allowed?` lets any logged-in user query suggestions when the field is editable, with parameters the user chooses (OpenAI review of 2026-11-05, docs/reviews/openai-2026-11-05-dae8de5.md, finding 1). Jan confirmed on 2026-11-05 that GEOxyz uses no `sql_search` field on users, so this is recorded and not changed.
 
 ## Decided by Jan (2026-10-07)
 
