@@ -48,4 +48,23 @@ class CustomFieldSqlIssuesControllerTest < Redmine::ControllerTest
     assert_equal ['3', '3'], [1, 2].map { |id| Issue.find(id).custom_field_value(@list) }
     assert_equal ['Picked', 'Picked'], [1, 2].map { |id| Issue.find(id).custom_field_value(@search) }
   end
+
+  def test_bulk_update_names_the_issue_a_value_is_not_for
+    post :bulk_update, params: { ids: [1, 2], issue: { custom_field_values: { @list.id.to_s => '2' } } } # not for issue 2 itself
+    assert_response :success
+    assert_equal '2', Issue.find(1).custom_field_value(@list)
+    assert_select '#errorExplanation li', text: /Other issues is not included in the list: #2/
+  end
+
+  def test_api_refuses_a_value_the_form_does_not_offer
+    @search.update!(strict_selection: '1')
+    with_settings rest_api_enabled: '1' do
+      { @list => '99999', @search => 'Nothing like it' }.each do |field, value|
+        @request.env['HTTP_X_REDMINE_API_KEY'] = User.find(2).api_key
+        put :update, params: { id: 1, format: 'json', issue: { custom_fields: [{ id: field.id, value: value }] } }
+        assert_response :unprocessable_content
+        assert_equal ["#{field.name} is not included in the list"], JSON.parse(response.body)['errors']
+      end
+    end
+  end
 end

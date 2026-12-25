@@ -112,6 +112,27 @@ One query that fails stops the whole issue form, so try a new query in a test pr
 
 Query in **sql search** field can be executed by mouse click. Use parameter "search by click" in settings page.
 
+Which values are accepted
+----------------------
+A value that changes must be one the query returns, whichever way it is saved: the form, bulk
+edit, the REST API, an import or an incoming mail. Otherwise the error is "is not included in
+the list". An empty value is accepted when the field is not required, and a stored value the
+query no longer returns stays valid until somebody changes it.
+* **sql**: always checked, with the query for that issue (`%id%`). An import may name an
+  option by its label or its value; an unknown one gives an error on that row instead of an
+  empty field.
+* **sql_search**: checked when "strict selection" is on; without it the field takes any text.
+  The search term is not saved, so the query runs with the value as the term, and then with an
+  empty term and without a `limit` at its end. A value that only an exact search on another
+  column finds (`where name = '%{term}'` for `id as value`) is refused.
+  The form parameters are worked out on the server when they are texts, values of custom
+  fields (`$('#issue_custom_field_values_31').val()`) and of the project, tracker, status,
+  priority, category, assignee, version, parent, subject, dates and % done of the issue, joined
+  with `+`. **A query that uses any other parameter is not checked, and neither is a field with
+  an external database (`db_config`).**
+* When the query fails, a new value is refused. On MySQL that includes a sql_search query that
+  returns two columns with the same name.
+
 Default value
 ----------------------
 **sql_search** -this  format support sql-query for calculate  default value . This query select initial custom field value for new issue from database.

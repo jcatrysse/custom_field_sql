@@ -19,6 +19,25 @@ module CustomFieldSql
           values ? values.join(', ') : super
         end
 
+        # With strict selection a value that changes must be one the search finds. A save
+        # does not wait for an external database (db_config).
+        def validate_custom_value(custom_value)
+          errors = super
+          field = custom_value.custom_field
+          return errors if errors.any? || custom_value.customized.nil?
+          return errors if field.strict_selection.to_s != '1' || field.db_config.present?
+
+          query = SearchQuery.new(field, custom_value.customized)
+          added = entries(field, custom_value.value) - entries(field, custom_value.value_was)
+          added.all? { |value| query.offers?(value) } ? errors : [::I18n.t('activerecord.errors.messages.inclusion')]
+        end
+
+        def entries(custom_field, value)
+          values = self.class.multi_values(value) if custom_field.multi_select.to_s == '1'
+          (values || [value.to_s]).reject(&:blank?)
+        end
+        private :entries
+
         def select_default_value(custom_field, object = nil)
           return if custom_field.default_value.blank?
           params = { tracker_id: 'null', project_id: 'null' }
@@ -54,6 +73,54 @@ module CustomFieldSql
           result = ActiveRecord::Base.connection.select_all(sql)
           result.rows
         end
+
+        # A stored value the query no longer returns stays selected in the form.
+        def possible_custom_value_options(custom_value)
+          options = super
+          options + (stored_values(custom_value) - options.map { |option| option.last.to_s }).zip
+        end
+
+        # A value that changes must be one the form offers.
+        def validate_custom_value(custom_value)
+          errors = super
+          added = Array.wrap(custom_value.value).map(&:to_s).reject(&:blank?) - stored_values(custom_value)
+          return errors if errors.any? || added.empty? || custom_value.customized.nil?
+
+          # in a savepoint: a query that fails must not break the save around it
+          options = ActiveRecord::Base.transaction(requires_new: true) do
+            possible_values_options(custom_value.custom_field, custom_value.customized)
+          end
+          (added - options.map { |option| option.last.to_s }).any? ? [::I18n.t('activerecord.errors.messages.inclusion')] : errors
+        rescue ActiveRecord::StatementInvalid => e
+          Rails.logger.error("custom_field_sql: the query of field #{custom_value.custom_field.id} failed: #{e.message}")
+          [::I18n.t('activerecord.errors.messages.inclusion')]
+        end
+
+        # As Redmine's, for options that are numbers too.
+        def value_from_keyword(custom_field, keyword, object)
+          options = possible_values_options(custom_field, object)
+          parse_keyword(custom_field, keyword) do |text|
+            option = options.detect { |o| text.casecmp?(o.first.to_s) }
+            option && option.last.to_s
+          end
+        end
+
+        # The parts of an imported text that are not the label of an option.
+        def unknown_keywords(custom_field, text, object)
+          return [] if text.blank?
+
+          known = []
+          labels = possible_values_options(custom_field, object).map { |option| option.first.to_s }
+          parse_keyword(custom_field, text) { |keyword| known << keyword if labels.any? { |label| keyword.casecmp?(label) } }
+          return known.empty? ? [text] : [] unless custom_field.multiple?
+
+          text.split(',').map(&:strip).reject(&:blank?) - known.flat_map { |keyword| keyword.split(',').map(&:strip) }
+        end
+
+        def stored_values(custom_value)
+          Array.wrap(custom_value.value_was).map(&:to_s).reject(&:blank?)
+        end
+        private :stored_values
 
         def group_statement(custom_field)
           order_statement(custom_field)
