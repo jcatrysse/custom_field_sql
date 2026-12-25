@@ -2,9 +2,19 @@ module CustomFieldSql
   module CustomFields
     module Formats
 
+      # When the server checks a value against the query: when it changes, or never.
+      module ValueCheck
+        MODES = %w(changed never)
+
+        def value_check(custom_field)
+          MODES.include?(custom_field.value_check) ? custom_field.value_check : 'changed'
+        end
+      end
+
       class SqlSearch < Redmine::FieldFormat::StringFormat
+        include ValueCheck
         add 'sql_search'
-        field_attributes :sql, :form_params, :search_by_click, :db_config, :strict_selection, :strict_error_message, :multi_select
+        field_attributes :sql, :form_params, :search_by_click, :db_config, :strict_selection, :strict_error_message, :multi_select, :value_check
         self.form_partial = 'custom_fields/formats/sql'
 
         # With multi select the value is a JSON array of strings, shown as a
@@ -19,12 +29,12 @@ module CustomFieldSql
           values ? values.join(', ') : super
         end
 
-        # With strict selection a value that changes must be one the search finds. A save
-        # does not wait for an external database (db_config).
+        # With strict selection a value that changes must be one the search finds, unless the
+        # field is never checked. A save does not wait for an external database (db_config).
         def validate_custom_value(custom_value)
           errors = super
           field = custom_value.custom_field
-          return errors if errors.any? || custom_value.customized.nil?
+          return errors if errors.any? || custom_value.customized.nil? || value_check(field) == 'never'
           return errors if field.strict_selection.to_s != '1' || field.db_config.present?
 
           query = SearchQuery.new(field, custom_value.customized)
@@ -52,8 +62,9 @@ module CustomFieldSql
       end
 
       class Sql < Redmine::FieldFormat::List
+        include ValueCheck
         add 'sql'
-        field_attributes :sql
+        field_attributes :sql, :value_check
         self.form_partial = 'custom_fields/formats/sql'
 
         def possible_values_options(custom_field, object = nil)
@@ -80,11 +91,12 @@ module CustomFieldSql
           options + (stored_values(custom_value) - options.map { |option| option.last.to_s }).zip
         end
 
-        # A value that changes must be one the form offers.
+        # A value that changes must be one the form offers, unless the field is never checked.
         def validate_custom_value(custom_value)
           errors = super
           added = Array.wrap(custom_value.value).map(&:to_s).reject(&:blank?) - stored_values(custom_value)
           return errors if errors.any? || added.empty? || custom_value.customized.nil?
+          return errors if value_check(custom_value.custom_field) == 'never'
 
           # in a savepoint: a query that fails must not break the save around it
           options = ActiveRecord::Base.transaction(requires_new: true) do

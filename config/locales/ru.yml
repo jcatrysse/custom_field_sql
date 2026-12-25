@@ -12,3 +12,6 @@ ru:
   field_strict_error_message: сообщение об ошибке строгого выбора
   text_sql_strict_error_message_default: неверное значение
   field_multi_select: множественный выбор
+  field_value_check: Проверять значение на сервере
+  label_value_check_changed: Только при изменении значения
+  label_value_check_never: Никогда

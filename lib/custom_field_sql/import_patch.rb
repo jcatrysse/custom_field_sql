@@ -2,7 +2,8 @@
 
 module CustomFieldSql
   # Redmine leaves a list field empty when the text in the file is not one of its
-  # options. For a sql field the text is kept, so the validation refuses the row.
+  # options. For a sql field the text is kept, so the validation refuses the row,
+  # unless the field is never checked.
   module ImportPatch
     private
 
@@ -11,6 +12,7 @@ module CustomFieldSql
       object.custom_field_values.each do |field_value|
         field = field_value.custom_field
         next unless field.format.is_a?(CustomFields::Formats::Sql) && field_value_editable?(object, field_value)
+        next if field.format.value_check(field) == 'never'
 
         unknown = field.format.unknown_keywords(field, row_value(row, "cf_#{field.id}"), object)
         next if unknown.empty?

@@ -117,8 +117,16 @@ Which values are accepted
 A value that changes must be one the query returns, whichever way it is saved: the form, bulk
 edit, the REST API, an import or an incoming mail. Otherwise the error is "is not included in
 the list". An empty value is accepted when the field is not required, and a stored value the
-query no longer returns stays valid until somebody changes it.
-* **sql**: always checked, with the query for that issue (`%id%`). An import may name an
+query no longer returns stays valid until somebody changes it. A save that does not change the
+value runs no query.
+
+Set "Check the value on the server" in the settings of the field to **Never** when its query is
+too slow for that, or its source fails now and then. The form still offers only what the query
+returns, but the REST API can then store something else, and an import leaves an unknown option
+empty. The default, also for the fields you already have, is **Only when the value changes**.
+
+What is checked:
+* **sql**: every value, with the query for that issue (`%id%`). An import may name an
   option by its label or its value; an unknown one gives an error on that row instead of an
   empty field.
 * **sql_search**: checked when "strict selection" is on; without it the field takes any text.

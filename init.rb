@@ -20,7 +20,8 @@ CustomField.safe_attributes(
   'strict_selection',
   'strict_error_message',
   'default_value',
-  'multi_select'
+  'multi_select',
+  'value_check'
 )
 
 [IssueImport, TimeEntryImport, UserImport].each { |import| import.prepend(CustomFieldSql::ImportPatch) }
